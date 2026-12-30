@@ -1,0 +1,116 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: "postgres"
+    environment:
+      POSTGRES_DB: pharmacy
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/00-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d pharmacy"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  qdrant:
+    image: qdrant/qdrant:v1.13.2
+    container_name: "qdrant"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    ports:
+      - "6333:6333"
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: "ollama"
+    volumes:
+      - ollama_data:/root/.ollama
+    ports:
+      - "11434:11434"
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  ollama-init:
+    image: ollama/ollama:latest
+    container_name: "ollama-init"
+    depends_on:
+      ollama:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command: "ollama pull qwen3-embedding:0.6b"
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    restart: "no"
+
+  backend:
+    build: .
+    container_name: "backend"
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      LLM_PROVIDER: groq
+      LLM_MODEL: ${LLM_MODEL:-openai/gpt-oss-120b}
+      LLM_TEMPERATURE: ${LLM_TEMPERATURE:-0}
+      EMBEDDING_MODEL: qwen3-embedding:0.6b
+      OLLAMA_BASE_URL: http://ollama:11434
+      QDRANT_URL: http://qdrant:6333
+      PHARMACY_DATABASE_URL: postgresql://pharmacy_readonly:pharmacy_readonly_dev@postgres:5432/pharmacy
+      CHAT_DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/chat_history
+      QUERY_TIMEOUT_SECONDS: ${QUERY_TIMEOUT_SECONDS:-30}
+      QUERY_ROW_LIMIT: ${QUERY_ROW_LIMIT:-1000}
+      CHART_ROW_LIMIT: ${CHART_ROW_LIMIT:-200}
+      TRACE_SAMPLE_ROWS: ${TRACE_SAMPLE_ROWS:-3}
+      MAX_RETRIES: ${MAX_RETRIES:-3}
+      REFERENCE_DATE: ${REFERENCE_DATE:-2026-12-23}
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+      LANGFUSE_HOST: ${LANGFUSE_HOST:-https://cloud.langfuse.com}
+      ASSETS_DIR: /app/assets
+    depends_on:
+      postgres:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+      ollama-init:
+        condition: service_completed_successfully
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  frontend:
+    build: .
+    container_name: "frontend"
+    command: ["streamlit", "run", "frontend.py", "--server.address=0.0.0.0", "--server.port=8501"]
+    environment:
+      BACKEND_URL: http://backend:8000
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "8501:8501"
+
+  seed:
+    build: .
+    profiles: ["tools"]
+    command: ["python", "scripts/seed_database.py"]
+    environment:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/pharmacy
+      REFERENCE_DATE: ${REFERENCE_DATE:-2026-12-23}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  qdrant_data:
+  ollama_data:

@@ -151,7 +151,7 @@ Settings are read from `.env`.
 | `REFERENCE_DATE` | `2026-12-23` | Date used for seeding and relative periods |
 | `LANGFUSE_PUBLIC_KEY` | *(empty)* | Enables tracing when set with the secret key |
 | `LANGFUSE_SECRET_KEY` | *(empty)* | Langfuse secret key |
-| `LANGFUSE_HOST` | `https://cloud.langfuse.com` | Langfuse Cloud or self-hosted URL |
+| `LANGFUSE_HOST` | `https://cloud.langfuse.com` | Langfuse Cloud or self-hosted URL (`LANGFUSE_BASE_URL` is accepted as an alias) |
 | `TRACE_SAMPLE_ROWS` | `3` | Maximum sample rows per execution span |
 
 Docker Compose sets the Ollama, Qdrant and database URLs (`OLLAMA_BASE_URL=http://ollama:11434`). Never give the model or the query path PostgreSQL admin credentials.

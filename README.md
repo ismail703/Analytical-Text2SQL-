@@ -1,6 +1,8 @@
-# Dispensary Ledger
+# AskRx
 
-A natural-language analytics assistant for a 15-branch demo pharmacy network. Ask about sales, products, inventory, prescriptions, insurance or returns. The agent proposes a plain-language plan for your approval, generates a read-only SQL query, validates it with PostgreSQL and returns traceable results with charts.
+**Ask your pharmacy data in plain language.**
+
+AskRx is a text-to-SQL analytics assistant for a 15-branch demo pharmacy network. Ask about sales, products, inventory, prescriptions, insurance or returns. The agent proposes a plain-language plan for your approval, generates a read-only SQL query, validates it with PostgreSQL and returns traceable results with charts.
 
 > [!WARNING]
 > **Demo data only.** All names, contact data, staff credentials and transactions are synthetic. Do not load real patient information without a separate privacy and security review. This is an analytics prototype, not a dispensing, diagnostic or treatment system: do not use its answers for clinical decisions.
@@ -22,7 +24,7 @@ A natural-language analytics assistant for a 15-branch demo pharmacy network. As
 
 ## Features
 
-- **Human-in-the-loop planning:** review, revise, approve or cancel a short plain-language plan before any SQL is generated.
+- **Human-in-the-loop planning:** review, revise, approve or cancel a structured plan before any SQL is generated.
 - **Self-correcting SQL:** schema retrieval, `EXPLAIN` validation, LLM review and up to 3 repair attempts.
 - **Multi-query questions:** independent sub-tasks run in parallel; dependent tasks wait for their inputs.
 - **Safe execution:** read-only role, single `SELECT` or `UNION` queries, statement timeout and row limit.
@@ -52,7 +54,7 @@ flowchart TD
 
 **How it works**
 
-1. The supervisor builds a short plan: a goal, an optional output format, and one or more simple tasks with dependencies.
+1. The supervisor builds a plan: goal, KPIs, exact dates, filters, sorting and limit, output format, assumptions, tasks and dependencies.
 2. The graph pauses with LangGraph `interrupt()` and resumes on the same `thread_id` (the chat ID) with `Command(resume=...)`.
 3. Feedback rewrites the plan using the original question, the previous plan and all feedback so far.
 4. After approval, each SQL task runs in a reusable subgraph. SQL retries do not require re-approval while the plan is unchanged.
